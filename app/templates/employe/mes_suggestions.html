@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Mes suggestions{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Mes suggestions</h1>
+    <p class="ff-page-subtitle">Suivez l'avancement et les votes de toutes vos propositions.</p>
+  </div>
+  <a href="{{ url_for('suggestions.nouvelle') }}" class="btn btn-primary px-4">
+    <i class="bi bi-plus-circle me-1"></i> Nouvelle suggestion
+  </a>
+</div>
+
+<div class="ff-card">
+  {% if items %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Titre</th>
+            <th>Thème</th>
+            <th>Statut</th>
+            <th>Sentiment</th>
+            <th>Votes</th>
+            <th>Priorité</th>
+            <th>Date</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in items %}
+            <tr>
+              <td class="text-muted small">{{ r.id_suggestion }}</td>
+              <td>
+                <a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="fw-semibold text-reset">{{ r.titre }}</a>
+                {% if r.archive %}<span class="badge bg-secondary ms-1">Archivée</span>{% endif %}
+              </td>
+              <td class="small"><span class="ff-theme-dot" style="background: {{ r.theme_couleur }};"></span>{{ r.theme_nom }}</td>
+              <td><span class="ff-badge {{ STATUT_BADGES[r.statut] }}">{{ r.statut_label }}</span></td>
+              <td><span class="ff-badge sent-{{ r.sentiment }}">{{ r.sentiment_label }}</span></td>
+              <td class="fw-bold">{{ r.votes }}</td>
+              <td><span class="ff-badge {{ r.priorite_badge }}">{{ "%.1f"|format(r.score_priorite) }}</span></td>
+              <td class="small text-muted">{{ r.date_creation|date_fr }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="btn btn-sm btn-outline-secondary" title="Voir"><i class="bi bi-eye"></i></a>
+                {% if r.suggestion.modifiable_par_employe %}
+                  <a href="{{ url_for('suggestions.modifier', suggestion_id=r.id_suggestion) }}" class="btn btn-sm btn-outline-primary" title="Modifier (statut Reçu uniquement)"><i class="bi bi-pencil"></i></a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="ff-empty">
+      <i class="bi bi-lightbulb"></i>
+      <h3 class="h6 fw-bold">Vous n'avez encore soumis aucune suggestion</h3>
+      <p class="small mb-3">Proposez votre première idée pour contribuer à l'amélioration de l'entreprise.</p>
+      <a href="{{ url_for('suggestions.nouvelle') }}" class="btn btn-primary btn-sm">Soumettre une idée</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

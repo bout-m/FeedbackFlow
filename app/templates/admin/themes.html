@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Gestion des thèmes{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Gestion des thèmes</h1>
+    <p class="ff-page-subtitle">Configurez les catégories de suggestions et leur identité visuelle.</p>
+  </div>
+  <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newThemeModal">
+    <i class="bi bi-plus-circle me-1"></i>Nouveau thème
+  </button>
+</div>
+
+<div class="row g-3">
+  {% for t in themes %}
+    <div class="col-md-6 col-xl-4">
+      <div class="ff-card p-3 h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <div class="ff-kpi-icon" style="width:38px;height:38px;background:{{ t.couleur }}22;color:{{ t.couleur }};font-size:1.1rem;">
+              <i class="bi {{ t.icone }}"></i>
+            </div>
+            <div>
+              <div class="fw-bold">{{ t.nom_theme }}</div>
+              <div class="small text-muted">{{ counts[t.id_theme] }} suggestion(s) active(s)</div>
+            </div>
+          </div>
+          <span class="badge {% if t.actif %}bg-success-subtle text-success-emphasis{% else %}bg-secondary{% endif %}">{{ 'Actif' if t.actif else 'Inactif' }}</span>
+        </div>
+        <p class="small text-muted flex-grow-1 mb-3">{{ t.description or 'Aucune description.' }}</p>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1" data-bs-toggle="modal" data-bs-target="#editTheme{{ t.id_theme }}">Modifier</button>
+          <form method="post" action="{{ url_for('admin.toggle_theme', theme_id=t.id_theme) }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">{{ 'Désactiver' if t.actif else 'Activer' }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="editTheme{{ t.id_theme }}" tabindex="-1">
+      <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{{ url_for('admin.save_theme') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="id_theme" value="{{ t.id_theme }}">
+          <div class="modal-header"><h5 class="modal-title h6 fw-bold">Modifier « {{ t.nom_theme }} »</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <div class="mb-3"><label class="form-label small fw-semibold">Nom</label><input type="text" name="nom_theme" class="form-control" value="{{ t.nom_theme }}" required></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Description</label><textarea name="description" class="form-control" rows="2">{{ t.description or '' }}</textarea></div>
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label small fw-semibold">Couleur</label><input type="color" name="couleur" class="form-control form-control-color w-100" value="{{ t.couleur }}"></div>
+              <div class="col-6"><label class="form-label small fw-semibold">Icône Bootstrap</label><input type="text" name="icone" class="form-control" value="{{ t.icone }}"></div>
+            </div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary btn-sm">Enregistrer</button></div>
+        </form>
+      </div></div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="newThemeModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('admin.save_theme') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title h6 fw-bold">Nouveau thème</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label small fw-semibold">Nom</label><input type="text" name="nom_theme" class="form-control" required></div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label small fw-semibold">Couleur</label><input type="color" name="couleur" class="form-control form-control-color w-100" value="#4F46E5"></div>
+          <div class="col-6"><label class="form-label small fw-semibold">Icône Bootstrap</label><input type="text" name="icone" class="form-control" value="bi-tag"></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary btn-sm">Créer</button></div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

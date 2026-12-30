@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Toutes les suggestions{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Catalogue des suggestions</h1>
+    <p class="ff-page-subtitle">{{ total }} suggestion(s) trouvée(s) · Les suggestions sans vote restent classées par priorité.</p>
+  </div>
+  <a href="{{ url_for('suggestions.nouvelle') }}" class="btn btn-primary px-4">
+    <i class="bi bi-plus-circle me-1"></i> Nouvelle suggestion
+  </a>
+</div>
+
+<!-- Barre de filtres -->
+<div class="ff-card p-3 mb-4">
+  <form method="get" action="{{ url_for('suggestions.liste') }}" class="row g-2 align-items-end">
+    <div class="col-md-4 col-lg-3">
+      <label class="form-label small fw-semibold mb-1">Mot-clé</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Titre, mot-clé…">
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <label class="form-label small fw-semibold mb-1">Thème</label>
+      <select name="theme" class="form-select form-select-sm">
+        <option value="all">Tous</option>
+        {% for t in themes %}
+          <option value="{{ t.id_theme }}" {% if filters.theme|string == t.id_theme|string %}selected{% endif %}>{{ t.nom_theme }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <label class="form-label small fw-semibold mb-1">Statut</label>
+      <select name="statut" class="form-select form-select-sm">
+        <option value="all">Tous</option>
+        {% for code, lbl in STATUT_LABELS.items() %}
+          <option value="{{ code }}" {% if filters.statut == code %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-1">
+      <label class="form-label small fw-semibold mb-1">Sentiment</label>
+      <select name="sentiment" class="form-select form-select-sm">
+        <option value="all">Tous</option>
+        {% for code, lbl in SENTIMENT_LABELS.items() %}
+          <option value="{{ code }}" {% if filters.sentiment == code %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <label class="form-label small fw-semibold mb-1">Trier par</label>
+      <select name="sort" class="form-select form-select-sm">
+        <option value="priorite_desc" {% if sort_by == 'priorite_desc' %}selected{% endif %}>Priorité (décroissant)</option>
+        <option value="votes_desc" {% if sort_by == 'votes_desc' %}selected{% endif %}>Plus votées</option>
+        <option value="date_desc" {% if sort_by == 'date_desc' %}selected{% endif %}>Plus récentes</option>
+        <option value="date_asc" {% if sort_by == 'date_asc' %}selected{% endif %}>Plus anciennes</option>
+        <option value="titre_asc" {% if sort_by == 'titre_asc' %}selected{% endif %}>Titre (A–Z)</option>
+      </select>
+    </div>
+    <div class="col-lg-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Filtrer</button>
+      <a href="{{ url_for('suggestions.liste') }}" class="btn btn-outline-secondary btn-sm" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div>
+
+<!-- Grille des suggestions -->
+{% if items %}
+  <div class="row g-3 mb-4">
+    {% for r in items %}
+      <div class="col-md-6 col-xl-4">
+        <div class="ff-card ff-card-hover h-100 p-3 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <span class="small fw-semibold text-truncate" style="color: {{ r.theme_couleur }};">
+              <span class="ff-theme-dot" style="background: {{ r.theme_couleur }};"></span>{{ r.theme_nom }}
+            </span>
+            <span class="ff-badge {{ STATUT_BADGES[r.statut] }}">{{ r.statut_label }}</span>
+          </div>
+          <h3 class="h6 fw-bold mb-2">
+            <a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="text-reset">
+              <span class="text-muted fw-normal me-1">#{{ r.id_suggestion }}</span>{{ r.titre }}
+            </a>
+          </h3>
+          <p class="small text-muted flex-grow-1 mb-3">{{ r.suggestion.texte_actuel|truncate(125) }}</p>
+          <div class="d-flex flex-wrap gap-1 mb-3">
+            <span class="ff-badge sent-{{ r.sentiment }}">{{ r.sentiment_label }}</span>
+            <span class="ff-badge {{ r.priorite_badge }}">
+              {{ r.priorite_label }} · <span class="js-prio-score" data-id="{{ r.id_suggestion }}">{{ "%.1f"|format(r.score_priorite) }}</span>
+            </span>
+            {% if r.groupe_nom %}
+              <span class="ff-badge" style="background: var(--ff-primary-soft); color: var(--ff-primary);">
+                <i class="bi bi-diagram-3"></i> {{ r.groupe_nom|truncate(18) }}
+              </span>
+            {% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: var(--ff-border) !important;">
+            <div class="small text-muted">
+              <i class="bi bi-person me-1"></i>{{ r.suggestion.auteur.display_name_for(current_user, anonymize_employees) }}
+              <span class="mx-1">·</span>{{ r.date_creation|date_fr }}
+            </div>
+            {% set voted = r.id_suggestion in voted_ids %}
+            <button type="button" class="btn-vote js-vote-btn {% if voted %}voted{% endif %}" data-suggestion-id="{{ r.id_suggestion }}" {% if voted or r.archive %}disabled{% endif %}>
+              <i class="bi {% if voted %}bi-hand-thumbs-up-fill{% else %}bi-hand-thumbs-up{% endif %}"></i>
+              <span class="js-vote-count" data-id="{{ r.id_suggestion }}">{{ r.votes }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Pagination -->
+  {% if total_pages > 1 %}
+    <nav aria-label="Pagination suggestions">
+      <ul class="pagination justify-content-center">
+        {% set qargs = request.args.to_dict() %}
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+          {% set _ = qargs.update({'page': page - 1}) %}
+          <a class="page-link" href="{{ url_for('suggestions.liste', **qargs) }}">Précédent</a>
+        </li>
+        {% for p in range(1, total_pages + 1) %}
+          {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+            {% set _ = qargs.update({'page': p}) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('suggestions.liste', **qargs) }}">{{ p }}</a>
+            </li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+          {% set _ = qargs.update({'page': page + 1}) %}
+          <a class="page-link" href="{{ url_for('suggestions.liste', **qargs) }}">Suivant</a>
+        </li>
+      </ul>
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="ff-card ff-empty">
+    <i class="bi bi-search"></i>
+    <h3 class="h6 fw-bold">Aucune suggestion ne correspond à vos critères</h3>
+    <p class="small mb-3">Essayez de modifier vos filtres ou proposez une nouvelle amélioration.</p>
+    <a href="{{ url_for('suggestions.nouvelle') }}" class="btn btn-primary btn-sm">Proposer une idée</a>
+  </div>
+{% endif %}
+{% endblock %}

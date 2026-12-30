@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Suivi des statuts (Kanban){% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Suivi du cycle de vie (Kanban)</h1>
+    <p class="ff-page-subtitle">Workflow strict : <strong>Reçu → Étudié → Retenu → Réalisé</strong>. Chaque changement notifie l'auteur.</p>
+  </div>
+</div>
+
+{% set next_map = {'RECU': 'ETUDIE', 'ETUDIE': 'RETENU', 'RETENU': 'REALISE', 'REALISE': None} %}
+<div class="row g-3">
+  {% for st in statut_order %}
+    <div class="col-md-6 col-xl-3">
+      <div class="ff-kanban-col">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="ff-badge {{ STATUT_BADGES[st] }} fs-6">{{ STATUT_LABELS[st] }}</span>
+          <span class="badge bg-secondary rounded-pill">{{ columns[st]|length }}</span>
+        </div>
+        <div style="max-height: 68vh; overflow-y: auto; padding-right: 2px;">
+          {% for r in columns[st] %}
+            <div class="ff-kanban-card">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold" style="color: {{ r.theme_couleur }}; font-size: 0.72rem;">{{ r.theme_nom }}</span>
+                <span class="ff-badge {{ r.priorite_badge }}" style="font-size: 0.68rem; padding: 2px 7px;">{{ "%.0f"|format(r.score_priorite) }}</span>
+              </div>
+              <a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="fw-bold small text-reset d-block mb-2">
+                #{{ r.id_suggestion }} · {{ r.titre }}
+              </a>
+              <div class="d-flex justify-content-between align-items-center small text-muted mb-2">
+                <span><i class="bi bi-hand-thumbs-up me-1"></i>{{ r.votes }}</span>
+                <span class="ff-badge sent-{{ r.sentiment }}" style="font-size: 0.66rem; padding: 2px 7px;">{{ r.sentiment_label }}</span>
+              </div>
+              {% if next_map[st] %}
+                <form method="post" action="{{ url_for('admin.changer_statut', suggestion_id=r.id_suggestion) }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="nouveau_statut" value="{{ next_map[st] }}">
+                  <button type="submit" class="btn btn-outline-primary btn-sm w-100 py-1" style="font-size: 0.74rem;">
+                    Avancer vers « {{ STATUT_LABELS[next_map[st]] }} » <i class="bi bi-arrow-right"></i>
+                  </button>
+                </form>
+              {% else %}
+                <div class="small text-success fw-semibold text-center"><i class="bi bi-check2-all"></i> Terminée</div>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="text-center small text-muted py-4">Aucune suggestion</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

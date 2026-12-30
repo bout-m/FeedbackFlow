@@ -1,0 +1,8 @@
+{
+  "priority_weight_votes": 0.5,
+  "priority_weight_age": 0.3,
+  "priority_weight_freq": 0.2,
+  "clustering_threshold": 0.3,
+  "sentiment_low_confidence": 0.65,
+  "anonymize_employees": false
+}

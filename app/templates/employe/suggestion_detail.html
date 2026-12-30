@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}Suggestion #{{ suggestion.id_suggestion }}{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+      <span class="text-muted fw-bold small">#{{ suggestion.id_suggestion }}</span>
+      <span class="ff-badge {{ STATUT_BADGES[suggestion.statut] }}">{{ STATUT_LABELS[suggestion.statut] }}</span>
+      <span class="ff-badge sent-{{ suggestion.sentiment_effectif }}">{{ SENTIMENT_LABELS[suggestion.sentiment_effectif] }}</span>
+      {% if prio %}
+        <span class="ff-badge {{ prio.badge_class }}">Priorité {{ prio.label }} · {{ "%.1f"|format(prio.score) }}/100</span>
+      {% endif %}
+      {% if suggestion.archive %}
+        <span class="badge bg-dark">Archivée</span>
+      {% endif %}
+    </div>
+    <h1 class="ff-page-title">{{ suggestion.titre }}</h1>
+    <p class="ff-page-subtitle">
+      <span class="ff-theme-dot" style="background: {{ suggestion.theme.couleur }};"></span>{{ suggestion.theme.nom_theme }}
+      · Proposée par <strong>{{ suggestion.auteur.display_name_for(current_user, anonymize_employees) }}</strong>
+      le {{ suggestion.date_creation|date_fr(true) }}
+    </p>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn-vote js-vote-btn px-3 py-2 {% if deja_vote %}voted{% endif %}" data-suggestion-id="{{ suggestion.id_suggestion }}" {% if deja_vote or suggestion.archive %}disabled{% endif %}>
+      <i class="bi {% if deja_vote %}bi-hand-thumbs-up-fill{% else %}bi-hand-thumbs-up{% endif %}"></i>
+      <span>{% if deja_vote %}Voté{% else %}Voter{% endif %}</span>
+      <span class="badge bg-primary rounded-pill ms-1 js-vote-count" data-id="{{ suggestion.id_suggestion }}">{{ suggestion.nombre_votes }}</span>
+    </button>
+
+    {% if suggestion.id_utilisateur == current_user.id_utilisateur and suggestion.modifiable_par_employe %}
+      <a href="{{ url_for('suggestions.modifier', suggestion_id=suggestion.id_suggestion) }}" class="btn btn-outline-primary">
+        <i class="bi bi-pencil me-1"></i>Modifier
+      </a>
+    {% endif %}
+
+    {% if current_user.is_rh %}
+      <form method="post" action="{{ url_for('suggestions.archiver', suggestion_id=suggestion.id_suggestion) }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-secondary">
+          <i class="bi {% if suggestion.archive %}bi-arrow-counterclockwise{% else %}bi-archive{% endif %} me-1"></i>
+          {{ 'Restaurer' if suggestion.archive else 'Archiver' }}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Colonne principale -->
+  <div class="col-lg-8">
+    <!-- Contenu actuel & Texte original immuable -->
+    <div class="ff-card mb-4">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-file-text me-2 text-primary"></i>Description de la suggestion</h2>
+        {% if suggestion.groupe %}
+          <span class="ff-badge" style="background: var(--ff-primary-soft); color: var(--ff-primary);">
+            <i class="bi bi-diagram-3"></i> {{ suggestion.groupe.nom_groupe }}
+            {% if suggestion.groupe_verrouille %}<i class="bi bi-lock-fill ms-1" title="Regroupement verrouillé"></i>{% endif %}
+          </span>
+        {% endif %}
+      </div>
+      <div class="ff-card-body">
+        <p class="mb-3" style="white-space: pre-line; font-size: 0.98rem;">{{ suggestion.texte_actuel }}</p>
+
+        {% if suggestion.texte_actuel != suggestion.texte_original %}
+          <div class="p-3 rounded-3 ff-subtle border mb-3" style="border-color: var(--ff-border) !important;">
+            <div class="small fw-bold text-muted mb-1"><i class="bi bi-shield-lock me-1"></i>Texte original (immuable)</div>
+            <div class="small mb-0" style="white-space: pre-line;">{{ suggestion.texte_original }}</div>
+          </div>
+        {% endif %}
+
+        {% if keywords %}
+          <div class="pt-3 border-top" style="border-color: var(--ff-border) !important;">
+            <span class="small fw-semibold text-muted me-2"><i class="bi bi-key me-1"></i>Mots-clés NLP :</span>
+            {% for kw in keywords %}
+              <span class="badge rounded-pill bg-secondary bg-opacity-10 text-body fw-normal me-1">{{ kw }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Historique des statuts (Timeline) -->
+    <div class="ff-card mb-4">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-signpost-split me-2 text-primary"></i>Suivi &amp; Historique des statuts</h2>
+        {% if delays.DT is not none %}
+          <span class="ff-badge status-realise">Délai total (DT) : {{ delays.DT }} j</span>
+        {% elif delays.attente_jours is not none %}
+          <span class="ff-badge status-etudie">En attente depuis {{ delays.attente_jours }} j</span>
+        {% endif %}
+      </div>
+      <div class="ff-card-body">
+        <div class="ff-timeline">
+          {% for h in historique %}
+            <div class="ff-timeline-item">
+              <div class="ff-timeline-dot"></div>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="ff-badge {{ STATUT_BADGES[h.nouveau_statut] }}">{{ STATUT_LABELS[h.nouveau_statut] }}</span>
+                  {% if h.ancien_statut %}
+                    <span class="small text-muted ms-1">depuis {{ STATUT_LABELS[h.ancien_statut] }}</span>
+                  {% else %}
+                    <span class="small text-muted ms-1">Création</span>
+                  {% endif %}
+                </div>
+                <span class="small text-muted">{{ h.date_changement|date_fr(true) }}</span>
+              </div>
+              {% if h.commentaire %}
+                <p class="small text-muted mb-1 mt-1">{{ h.commentaire }}</p>
+              {% endif %}
+              <div class="text-muted" style="font-size: 0.74rem;">Par {{ h.utilisateur.display_name_for(current_user, anonymize_employees) }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Historique des versions (si modifiée) -->
+    {% if versions %}
+      <div class="ff-card mb-4">
+        <div class="ff-card-header">
+          <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-secondary"></i>Versions précédentes ({{ versions|length }})</h2>
+        </div>
+        <div class="ff-card-body">
+          {% for v in versions %}
+            <div class="p-3 rounded-3 border mb-2" style="border-color: var(--ff-border) !important;">
+              <div class="d-flex justify-content-between small text-muted mb-1">
+                <strong>{{ v.ancien_titre }}</strong>
+                <span>{{ v.date_modification|date_fr(true) }}</span>
+              </div>
+              <div class="small text-muted">{{ v.ancien_texte }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Suggestions similaires -->
+    {% if similaires %}
+      <div class="ff-card">
+        <div class="ff-card-header">
+          <h2 class="h6 fw-bold mb-0"><i class="bi bi-diagram-2 me-2 text-primary"></i>Suggestions similaires (TF-IDF)</h2>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for sim in similaires %}
+            <a href="{{ url_for('suggestions.detail', suggestion_id=sim.id_suggestion) }}" class="list-group-item list-group-item-action bg-transparent d-flex justify-content-between align-items-center gap-3" style="border-color: var(--ff-border) !important; color: var(--ff-text);">
+              <div>
+                <div class="fw-semibold small">#{{ sim.id_suggestion }} · {{ sim.titre }}</div>
+                <div class="text-muted" style="font-size: 0.76rem;">
+                  {{ sim.theme }} · {{ sim.votes }} vote(s)
+                  {% if sim.mots_communs %} · Mots communs : {{ sim.mots_communs|join(', ') }}{% endif %}
+                </div>
+              </div>
+              <span class="badge bg-primary-subtle text-primary">{{ sim.similarite_pct }} %</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Colonne latérale -->
+  <div class="col-lg-4">
+    <!-- Détail Score de priorité -->
+    {% if prio %}
+      <div class="ff-card mb-4">
+        <div class="ff-card-header">
+          <h2 class="h6 fw-bold mb-0"><i class="bi bi-lightning-charge text-warning me-1"></i>Score de priorité</h2>
+          <span class="ff-badge {{ prio.badge_class }}">Rang #{{ prio.rang }}</span>
+        </div>
+        <div class="ff-card-body">
+          <div class="d-flex align-items-end gap-2 mb-3">
+            <span class="display-6 fw-bold lh-1 js-prio-score" data-id="{{ suggestion.id_suggestion }}">{{ "%.1f"|format(prio.score) }}</span>
+            <span class="text-muted mb-1">/ 100 · <strong>{{ prio.label }}</strong></span>
+          </div>
+
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small mb-1">
+              <span>Votes ({{ prio.votes }} / max {{ prio.v_max }})</span>
+              <span class="fw-semibold">{{ (prio.w_v * 100)|int }} %</span>
+            </div>
+            <div class="ff-progress"><div class="ff-progress-bar" style="width: {{ (prio.v_norm * 100)|int }}%;"></div></div>
+          </div>
+
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small mb-1">
+              <span>Ancienneté ({{ prio.anciennete }} j / max {{ prio.a_max }} j)</span>
+              <span class="fw-semibold">{{ (prio.w_a * 100)|int }} %</span>
+            </div>
+            <div class="ff-progress"><div class="ff-progress-bar" style="width: {{ (prio.a_norm * 100)|int }}%; background: #F59E0B;"></div></div>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between small mb-1">
+              <span>Fréquence du thème ({{ prio.freq_theme }} / max {{ prio.f_max }})</span>
+              <span class="fw-semibold">{{ (prio.w_f * 100)|int }} %</span>
+            </div>
+            <div class="ff-progress"><div class="ff-progress-bar" style="width: {{ (prio.f_norm * 100)|int }}%; background: #10B981;"></div></div>
+          </div>
+          <div class="text-muted mt-3" style="font-size: 0.72rem;">
+            <i class="bi bi-info-circle me-1"></i>Le sentiment NLP est analytique et n'influence pas ce score.
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Analyse Sentiment NLP -->
+    <div class="ff-card mb-4">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-emoji-smile text-success me-1"></i>Analyse de sentiment</h2>
+      </div>
+      <div class="ff-card-body">
+        {% if analyse %}
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="ff-badge sent-{{ analyse.sentiment_effectif }} fs-6 py-2 px-3">
+              {{ SENTIMENT_LABELS[analyse.sentiment_effectif] }}
+            </span>
+            <span class="small fw-bold">Confiance : {{ "%.0f"|format(analyse.score_confiance * 100) }} %</span>
+          </div>
+          {% if analyse.sentiment_corrige %}
+            <div class="small text-muted mb-2"><i class="bi bi-pencil-check text-primary me-1"></i>Corrigé manuellement (détecté : {{ SENTIMENT_LABELS[analyse.sentiment_detecte] }}).</div>
+          {% elif analyse.score_confiance < low_conf_threshold %}
+            <div class="alert alert-warning py-1 px-2 small border-0 mb-2"><i class="bi bi-exclamation-circle me-1"></i>Faible confiance — vérification RH recommandée.</div>
+          {% endif %}
+          <div class="text-muted" style="font-size: 0.74rem;">Modèle : {{ analyse.modele }}</div>
+          {% if current_user.is_rh %}
+            <form method="post" action="{{ url_for('admin.corriger_sentiment', suggestion_id=suggestion.id_suggestion) }}" class="mt-3 pt-3 border-top" style="border-color: var(--ff-border) !important;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label class="form-label small fw-semibold">Correction RH</label>
+              <div class="input-group input-group-sm">
+                <select name="sentiment_corrige" class="form-select">
+                  <option value="POSITIF" {% if analyse.sentiment_effectif == 'POSITIF' %}selected{% endif %}>Positif</option>
+                  <option value="NEUTRE" {% if analyse.sentiment_effectif == 'NEUTRE' %}selected{% endif %}>Neutre</option>
+                  <option value="NEGATIF" {% if analyse.sentiment_effectif == 'NEGATIF' %}selected{% endif %}>Négatif</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Valider</button>
+              </div>
+            </form>
+          {% endif %}
+        {% else %}
+          <p class="small text-muted mb-0">Aucune analyse enregistrée.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Actions RH : Workflow & Groupe -->
+    {% if current_user.is_rh %}
+      <div class="ff-card mb-4">
+        <div class="ff-card-header">
+          <h2 class="h6 fw-bold mb-0"><i class="bi bi-arrow-repeat text-primary me-1"></i>Faire évoluer le statut</h2>
+        </div>
+        <div class="ff-card-body">
+          {% if next_status %}
+            <form method="post" action="{{ url_for('admin.changer_statut', suggestion_id=suggestion.id_suggestion) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="nouveau_statut" value="{{ next_status }}">
+              <div class="mb-2 small text-muted">
+                Prochaine étape stricte : <span class="ff-badge {{ STATUT_BADGES[next_status] }}">{{ STATUT_LABELS[next_status] }}</span>
+              </div>
+              <textarea name="commentaire" class="form-control form-control-sm mb-2" rows="2" placeholder="Commentaire RH (visible par l'auteur)…"></textarea>
+              <button type="submit" class="btn btn-primary btn-sm w-100">
+                Passer à « {{ STATUT_LABELS[next_status] }} »
+              </button>
+            </form>
+          {% else %}
+            <div class="small text-success fw-semibold"><i class="bi bi-check2-circle me-1"></i>Suggestion réalisée (statut final).</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="ff-card">
+        <div class="ff-card-header">
+          <h2 class="h6 fw-bold mb-0"><i class="bi bi-diagram-3 text-info me-1"></i>Affectation au groupe</h2>
+        </div>
+        <div class="ff-card-body">
+          <form method="post" action="{{ url_for('groupes.deplacer') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="suggestion_id" value="{{ suggestion.id_suggestion }}">
+            <select name="target_group_id" class="form-select form-select-sm mb-2">
+              <option value="none">— Aucun groupe (isolée) —</option>
+              {% for g in groupes %}
+                <option value="{{ g.id_groupe }}" {% if suggestion.id_groupe == g.id_groupe %}selected{% endif %}>
+                  {{ g.nom_groupe }} ({{ g.nb_suggestions }})
+                </option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+              <i class="bi bi-lock me-1"></i>Déplacer &amp; verrouiller
+            </button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

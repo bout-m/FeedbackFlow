@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Mon profil{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Mon profil</h1>
+    <p class="ff-page-subtitle">Gérez vos informations personnelles et la sécurité de votre compte.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="ff-card p-4 text-center mb-4">
+      <div class="ff-avatar mx-auto mb-3" style="width: 72px; height: 72px; font-size: 1.5rem; border-radius: 18px;">
+        {{ current_user.initiales }}
+      </div>
+      <h2 class="h5 fw-bold mb-1">{{ current_user.nom_complet }}</h2>
+      <div class="text-muted small mb-2">{{ current_user.email }}</div>
+      <span class="ff-badge {% if current_user.is_rh %}priority-critique{% else %}sent-NEUTRE{% endif %}">
+        <i class="bi bi-shield-check"></i> {{ 'Responsable RH' if current_user.is_rh else 'Employé' }} · {{ current_user.matricule }}
+      </span>
+      <hr class="my-4" style="border-color: var(--ff-border);">
+      <div class="row g-2 text-center">
+        <div class="col-4">
+          <div class="fw-bold fs-5">{{ nb_suggestions }}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">Suggestions</div>
+        </div>
+        <div class="col-4">
+          <div class="fw-bold fs-5">{{ nb_votes }}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">Votes</div>
+        </div>
+        <div class="col-4">
+          <div class="fw-bold fs-5 text-success">{{ nb_realisees }}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">Réalisées</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="ff-card mb-4">
+      <div class="ff-card-header">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Informations personnelles</h3>
+      </div>
+      <div class="ff-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="info">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Prénom</label>
+              <input type="text" name="prenom" class="form-control" value="{{ current_user.prenom }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Nom</label>
+              <input type="text" name="nom" class="form-control" value="{{ current_user.nom }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Email</label>
+              <input type="email" class="form-control" value="{{ current_user.email }}" disabled>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Matricule</label>
+              <input type="text" class="form-control" value="{{ current_user.matricule }}" disabled>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm px-4">Enregistrer</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="ff-card">
+      <div class="ff-card-header">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-key-fill me-2 text-warning"></i>Modifier mon mot de passe</h3>
+      </div>
+      <div class="ff-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="password">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Ancien mot de passe</label>
+            <input type="password" name="old_password" class="form-control" required>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Nouveau mot de passe</label>
+              <input type="password" name="new_password" class="form-control" minlength="6" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Confirmer le mot de passe</label>
+              <input type="password" name="confirm_password" class="form-control" minlength="6" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm px-4">Mettre à jour le mot de passe</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

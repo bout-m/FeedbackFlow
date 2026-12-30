@@ -1,0 +1,7 @@
+# Dépendances NLP avancées (optionnelles — fallback local intégré actif par défaut)
+# Installation : pip install -r requirements-nlp.txt
+# Puis modèle spaCy : python -m spacy download fr_core_news_sm
+spacy>=3.7.0
+transformers>=4.38.0
+torch>=2.2.0
+sentencepiece>=0.2.0

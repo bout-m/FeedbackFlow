@@ -1,0 +1,102 @@
+<header class="ff-topbar">
+  <div class="d-flex align-items-center gap-3 min-w-0">
+    <button type="button" class="ff-topbar-btn" id="sidebarToggleBtn" title="Réduire / Ouvrir le menu">
+      <i class="bi bi-list fs-5"></i>
+    </button>
+    <div class="d-none d-md-block">
+      <form action="{{ url_for('suggestions.liste') }}" method="get" class="input-group input-group-sm" style="width: 300px;">
+        <span class="input-group-text bg-transparent border-end-0" style="border-color: var(--ff-border); color: var(--ff-text-muted);">
+          <i class="bi bi-search"></i>
+        </span>
+        <input type="text" name="q" value="{{ request.args.get('q', '') }}" class="form-control border-start-0" placeholder="Rechercher une suggestion…">
+      </form>
+    </div>
+  </div>
+
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('suggestions.nouvelle') }}" class="btn btn-primary btn-sm d-none d-sm-inline-flex align-items-center gap-1 px-3">
+      <i class="bi bi-plus-lg"></i><span>Proposer</span>
+    </a>
+
+    <!-- Mode sombre / clair -->
+    <button type="button" class="ff-topbar-btn" id="themeToggleBtn" title="Basculer mode clair / sombre">
+      <i class="bi bi-moon-stars-fill" id="themeToggleIcon"></i>
+    </button>
+
+    <!-- Notifications -->
+    <div class="dropdown">
+      <button type="button" class="ff-topbar-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+        <i class="bi bi-bell-fill"></i>
+        {% if unread_notifications_count > 0 %}
+          <span class="ff-notif-dot" id="notifBadgeCount">{{ unread_notifications_count }}</span>
+        {% endif %}
+      </button>
+      <div class="dropdown-menu dropdown-menu-end p-0" style="width: 340px; max-width: 92vw;">
+        <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--ff-border) !important;">
+          <strong class="small">Notifications</strong>
+          {% if unread_notifications_count > 0 %}
+            <form method="post" action="{{ url_for('auth.mark_all_notifications_read') }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small">Tout marquer lu</button>
+            </form>
+          {% endif %}
+        </div>
+        <div style="max-height: 290px; overflow-y: auto;">
+          {% if recent_notifications %}
+            {% for n in recent_notifications %}
+              <div class="px-3 py-2 border-bottom notif-item {% if not n.lu %}bg-primary bg-opacity-10{% endif %}" style="border-color: var(--ff-border) !important;">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div class="min-w-0">
+                    <div class="small fw-semibold">{{ n.titre }}</div>
+                    <div class="small text-muted">{{ n.message|truncate(85) }}</div>
+                    <div class="text-muted" style="font-size: 0.7rem;">{{ n.date_creation|relative_fr }}</div>
+                  </div>
+                  {% if not n.lu %}
+                    <button type="button" class="btn btn-sm btn-link p-0 js-mark-notif-read" data-notif-id="{{ n.id_notification }}" title="Marquer lu">
+                      <i class="bi bi-check2"></i>
+                    </button>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="p-4 text-center small text-muted">
+              <i class="bi bi-bell-slash d-block fs-4 mb-1 opacity-50"></i>
+              Aucune notification pour le moment.
+            </div>
+          {% endif %}
+        </div>
+        <div class="p-2 text-center">
+          <a href="{{ url_for('auth.notifications') }}" class="small fw-semibold">Voir toutes les notifications</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu profil -->
+    <div class="dropdown">
+      <button type="button" class="btn btn-link p-0 text-decoration-none d-flex align-items-center gap-2" data-bs-toggle="dropdown">
+        <div class="ff-avatar">{{ current_user.initiales }}</div>
+        <span class="d-none d-lg-inline small fw-semibold" style="color: var(--ff-text);">{{ current_user.prenom }}</span>
+        <i class="bi bi-chevron-down small d-none d-lg-inline text-muted"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li class="px-3 py-2 border-bottom" style="border-color: var(--ff-border) !important;">
+          <div class="fw-bold small">{{ current_user.nom_complet }}</div>
+          <div class="text-muted" style="font-size: 0.74rem;">{{ current_user.email }}</div>
+        </li>
+        <li><a class="dropdown-item" href="{{ url_for('auth.profil') }}"><i class="bi bi-person me-2"></i>Mon profil</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('employe.mes_suggestions') }}"><i class="bi bi-folder2-open me-2"></i>Mes suggestions</a></li>
+        {% if current_user.is_rh %}
+          <li><a class="dropdown-item" href="{{ url_for('admin.parametres') }}"><i class="bi bi-sliders me-2"></i>Paramètres RH</a></li>
+        {% endif %}
+        <li><hr class="dropdown-divider" style="border-color: var(--ff-border);"></li>
+        <li>
+          <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Déconnexion</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</header>

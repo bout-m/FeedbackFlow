@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Rapports &amp; Exports{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Rapports &amp; Exportations</h1>
+    <p class="ff-page-subtitle">Générez des synthèses professionnelles PDF, Excel (8 feuilles) et CSV selon vos filtres actifs.</p>
+  </div>
+</div>
+
+<!-- Filtres communs aux exports -->
+<div class="ff-card p-3 mb-4">
+  <form method="get" action="{{ url_for('rapports.index') }}" class="row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Du</label><input type="date" name="date_debut" value="{{ filters.date_debut }}" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">Au</label><input type="date" name="date_fin" value="{{ filters.date_fin }}" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Thème</label>
+      <select name="theme" class="form-select form-select-sm"><option value="all">Tous</option>{% for t in themes %}<option value="{{ t.id_theme }}" {% if filters.theme|string == t.id_theme|string %}selected{% endif %}>{{ t.nom_theme }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Statut</label>
+      <select name="statut" class="form-select form-select-sm"><option value="all">Tous</option>{% for code, lbl in STATUT_LABELS.items() %}<option value="{{ code }}" {% if filters.statut == code %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Sentiment</label>
+      <select name="sentiment" class="form-select form-select-sm"><option value="all">Tous</option>{% for code, lbl in SENTIMENT_LABELS.items() %}<option value="{{ code }}" {% if filters.sentiment == code %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Appliquer</button>
+      <a href="{{ url_for('rapports.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+  <div class="mt-2 small text-muted">Sélection actuelle : <strong>{{ total_filtre }} suggestion(s)</strong> · Période : <strong>{{ period_label }}</strong></div>
+</div>
+
+<!-- 3 cartes d'export -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="ff-card h-100 p-4 d-flex flex-column">
+      <div class="ff-kpi-icon mb-3" style="background: var(--ff-danger-soft); color: var(--ff-danger);"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+      <h2 class="h5 fw-bold">Rapport Exécutif PDF</h2>
+      <p class="small text-muted flex-grow-1">Page de couverture FeedbackFlow, KPIs, graphiques haute résolution (sentiments, statuts, thèmes, délais), top 10 priorités et recommandations RH.</p>
+      <a href="{{ url_for('rapports.export_pdf', **request.args) }}" class="btn btn-danger w-100">
+        <i class="bi bi-download me-1"></i>Télécharger le PDF
+      </a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="ff-card h-100 p-4 d-flex flex-column">
+      <div class="ff-kpi-icon mb-3" style="background: var(--ff-success-soft); color: var(--ff-success);"><i class="bi bi-file-earmark-excel-fill"></i></div>
+      <h2 class="h5 fw-bold">Classeur Excel (8 feuilles)</h2>
+      <p class="small text-muted flex-grow-1">Feuilles formatées : <em>Synthèse, Suggestions, Priorités, Sentiments, Thèmes, Groupes, Délais, Historique</em> avec en-têtes Indigo et badges colorés.</p>
+      <a href="{{ url_for('rapports.export_excel', **request.args) }}" class="btn btn-success w-100">
+        <i class="bi bi-download me-1"></i>Télécharger l'Excel
+      </a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="ff-card h-100 p-4 d-flex flex-column">
+      <div class="ff-kpi-icon mb-3" style="background: var(--ff-primary-soft); color: var(--ff-primary);"><i class="bi bi-filetype-csv"></i></div>
+      <h2 class="h5 fw-bold">Export CSV (UTF-8)</h2>
+      <p class="small text-muted flex-grow-1">Données tabulaires prêtes pour Excel, Power BI, Python/Pandas ou R, respectant vos filtres actifs.</p>
+      <a href="{{ url_for('rapports.export_csv', **request.args) }}" class="btn btn-primary w-100">
+        <i class="bi bi-download me-1"></i>Télécharger le CSV
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Import en masse CSV -->
+<div class="ff-card p-4">
+  <h2 class="h6 fw-bold mb-2"><i class="bi bi-upload text-primary me-2"></i>Importation en masse de suggestions (CSV)</h2>
+  <p class="small text-muted mb-3">
+    Colonnes attendues : <code>titre</code>, <code>description</code> (ou <code>texte</code>), <code>theme</code>. Séparateur <code>;</code> ou <code>,</code> détecté automatiquement. L'analyse NLP et le sentiment sont lancés automatiquement.
+  </p>
+  <form method="post" action="{{ url_for('rapports.import_csv') }}" enctype="multipart/form-data" class="row g-2 align-items-center">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-8"><input type="file" name="csv_file" accept=".csv" class="form-control form-control-sm" required></div>
+    <div class="col-md-4"><button type="submit" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-cloud-arrow-up me-1"></i>Importer et analyser</button></div>
+  </form>
+</div>
+{% endblock %}

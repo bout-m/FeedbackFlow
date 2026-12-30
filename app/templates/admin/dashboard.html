@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Dashboard RH{% endblock %}
+{% block head %}
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8"></script>
+{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Tableau de bord RH</h1>
+    <p class="ff-page-subtitle">Vue analytique temps réel des feedbacks internes, sentiments NLP, priorités et délais.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <span id="dashboardLoader" class="d-none align-self-center small text-primary me-2">
+      <span class="spinner-border spinner-border-sm me-1"></span>Actualisation…
+    </span>
+    <a href="{{ url_for('rapports.export_pdf', **request.args) }}" data-base-url="{{ url_for('rapports.export_pdf') }}" class="btn btn-outline-danger btn-sm js-export-link">
+      <i class="bi bi-file-earmark-pdf-fill me-1"></i>PDF
+    </a>
+    <a href="{{ url_for('rapports.export_excel', **request.args) }}" data-base-url="{{ url_for('rapports.export_excel') }}" class="btn btn-outline-success btn-sm js-export-link">
+      <i class="bi bi-file-earmark-excel-fill me-1"></i>Excel
+    </a>
+    <a href="{{ url_for('rapports.export_csv', **request.args) }}" data-base-url="{{ url_for('rapports.export_csv') }}" class="btn btn-outline-primary btn-sm js-export-link">
+      <i class="bi bi-filetype-csv me-1"></i>CSV
+    </a>
+  </div>
+</div>
+
+<!-- Filtres interactifs -->
+<div class="ff-card p-3 mb-4">
+  <form id="dashboardFiltersForm" class="row g-2 align-items-end">
+    <div class="col-6 col-md-4 col-xl-2">
+      <label class="form-label small fw-semibold mb-1">Du</label>
+      <input type="date" name="date_debut" value="{{ filters.date_debut }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label class="form-label small fw-semibold mb-1">Au</label>
+      <input type="date" name="date_fin" value="{{ filters.date_fin }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label class="form-label small fw-semibold mb-1">Thème</label>
+      <select name="theme" class="form-select form-select-sm">
+        <option value="all">Tous les thèmes</option>
+        {% for t in themes %}
+          <option value="{{ t.id_theme }}" {% if filters.theme|string == t.id_theme|string %}selected{% endif %}>{{ t.nom_theme }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label class="form-label small fw-semibold mb-1">Statut</label>
+      <select name="statut" class="form-select form-select-sm">
+        <option value="all">Tous les statuts</option>
+        {% for code, lbl in STATUT_LABELS.items() %}
+          <option value="{{ code }}" {% if filters.statut == code %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label class="form-label small fw-semibold mb-1">Sentiment</label>
+      <select name="sentiment" class="form-select form-select-sm">
+        <option value="all">Tous</option>
+        {% for code, lbl in SENTIMENT_LABELS.items() %}
+          <option value="{{ code }}" {% if filters.sentiment == code %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2 d-flex gap-2">
+      <div class="flex-grow-1">
+        <label class="form-label small fw-semibold mb-1">Priorité</label>
+        <select name="priorite" class="form-select form-select-sm">
+          <option value="all">Toutes</option>
+          {% for code, lbl in PRIORITY_LABELS.items() %}
+            <option value="{{ code }}" {% if filters.priorite == code %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="button" id="resetFiltersBtn" class="btn btn-outline-secondary btn-sm align-self-end" title="Réinitialiser les filtres">
+        <i class="bi bi-arrow-counterclockwise"></i>
+      </button>
+    </div>
+  </form>
+</div>
+
+{% set k = payload.kpis %}
+<!-- Rangée KPI principale -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ff-kpi-card">
+      <div class="ff-kpi-label">Suggestions</div>
+      <div class="ff-kpi-value mt-1" id="kpiTotal">{{ k.total_suggestions }}</div>
+      <div class="ff-kpi-sub">actives analysées</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ff-kpi-card">
+      <div class="ff-kpi-label">Votes totaux</div>
+      <div class="ff-kpi-value mt-1 text-primary" id="kpiVotes">{{ k.total_votes }}</div>
+      <div class="ff-kpi-sub">moy. {{ k.moyenne_votes }}/idée</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ff-kpi-card">
+      <div class="ff-kpi-label">Participants</div>
+      <div class="ff-kpi-value mt-1" id="kpiParticipants">{{ k.employes_participants }}</div>
+      <div class="ff-kpi-sub">auteurs &amp; votants</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ff-kpi-card">
+      <div class="ff-kpi-label">Taux réalisation</div>
+      <div class="ff-kpi-value mt-1 text-success" id="kpiRealisation">{{ k.taux_realisation }} %</div>
+      <div class="ff-kpi-sub"><span id="kpiRealise">{{ k.realise }}</span> réalisées</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ff-kpi-card">
+      <div class="ff-kpi-label">Délai moy. (DT)</div>
+      <div class="ff-kpi-value mt-1" id="kpiDelai">{{ (k.delai_moyen ~ ' j') if k.delai_moyen is not none else '—' }}</div>
+      <div class="ff-kpi-sub">Reçu → Réalisé</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ff-kpi-card">
+      <div class="ff-kpi-label">Critiques</div>
+      <div class="ff-kpi-value mt-1 text-danger" id="kpiCritiques">{{ k.nb_critiques }}</div>
+      <div class="ff-kpi-sub">ouvertes (≥75)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Mini-barre statuts & sentiments & groupes -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="ff-card p-3 d-flex justify-content-around text-center flex-wrap gap-2">
+      <div><div class="small text-muted fw-semibold">Reçu</div><div class="fw-bold fs-5" id="kpiRecu">{{ k.recu }}</div></div>
+      <div><div class="small text-primary fw-semibold">Étudié</div><div class="fw-bold fs-5 text-primary" id="kpiEtudie">{{ k.etudie }}</div></div>
+      <div><div class="small text-warning fw-semibold">Retenu</div><div class="fw-bold fs-5 text-warning" id="kpiRetenu">{{ k.retenu }}</div></div>
+      <div><div class="small text-success fw-semibold">Réalisé</div><div class="fw-bold fs-5 text-success">{{ k.realise }}</div></div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="ff-card p-3 d-flex justify-content-around text-center flex-wrap gap-2">
+      <div><div class="small text-success fw-semibold">Positif</div><div class="fw-bold fs-5 text-success" id="kpiPositif">{{ k.pct_positif }} %</div></div>
+      <div><div class="small text-danger fw-semibold">Négatif</div><div class="fw-bold fs-5 text-danger" id="kpiNegatif">{{ k.pct_negatif }} %</div></div>
+      <div><div class="small text-muted fw-semibold">Groupes actifs</div><div class="fw-bold fs-5" id="kpiGroupes">{{ k.nb_groupes }}</div></div>
+      <div><div class="small text-muted fw-semibold">Sans vote</div><div class="fw-bold fs-5">{{ k.nb_sans_vote }}</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Graphiques Ligne 1 : Thèmes + Sentiments + Statuts -->
+<div class="row g-3 mb-3">
+  <div class="col-xl-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Suggestions par thème</h2></div>
+      <div class="ff-card-body p-2"><div id="chartThemes" class="ff-chart-box"></div></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Sentiments NLP</h2></div>
+      <div class="ff-card-body p-2"><div id="chartSentiments" class="ff-chart-box"></div></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Répartition par statut</h2></div>
+      <div class="ff-card-body p-2"><div id="chartStatuts" class="ff-chart-box"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Graphiques Ligne 2 : Top 10 Priorités + Priorités Donut -->
+<div class="row g-3 mb-3">
+  <div class="col-xl-8">
+    <div class="ff-card h-100">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-bold mb-0">Top 10 des priorités</h2>
+        <a href="{{ url_for('admin.priorites') }}" class="small fw-semibold">Classement complet</a>
+      </div>
+      <div class="ff-card-body p-2"><div id="chartTop10" class="ff-chart-box" style="min-height: 340px;"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Niveaux de priorité</h2></div>
+      <div class="ff-card-body p-2"><div id="chartPriorites" class="ff-chart-box" style="min-height: 340px;"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Graphiques Ligne 3 : Évolution mensuelle + Activité des votes -->
+<div class="row g-3 mb-3">
+  <div class="col-xl-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Évolution mensuelle des suggestions</h2></div>
+      <div class="ff-card-body p-2"><div id="chartEvolution" class="ff-chart-box"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Activité mensuelle des votes</h2></div>
+      <div class="ff-card-body p-2"><div id="chartVotes" class="ff-chart-box"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Graphiques Ligne 4 : Délais par thème + Sentiments par thème -->
+<div class="row g-3 mb-3">
+  <div class="col-xl-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-bold mb-0">Délais moyens par thème (D1 + D2 + D3)</h2>
+        <a href="{{ url_for('admin.delais') }}" class="small fw-semibold">Détails</a>
+      </div>
+      <div class="ff-card-body p-2"><div id="chartDelais" class="ff-chart-box" style="min-height: 330px;"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Sentiments par thème</h2></div>
+      <div class="ff-card-body p-2"><div id="chartSentTheme" class="ff-chart-box" style="min-height: 330px;"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Graphique Ligne 5 : Mots-clés fréquents -->
+<div class="row g-3 mb-4">
+  <div class="col-12">
+    <div class="ff-card">
+      <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Mots-clés les plus fréquents (NLP)</h2></div>
+      <div class="ff-card-body p-2"><div id="chartKeywords" class="ff-chart-box" style="min-height: 340px;"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Recommandations automatiques RH -->
+<div class="mb-2 d-flex align-items-center gap-2">
+  <i class="bi bi-lightbulb-fill text-warning fs-5"></i>
+  <h2 class="h5 fw-bold mb-0">Recommandations décisionnelles automatiques</h2>
+</div>
+<div class="row g-3" id="recommendationsContainer">
+  {% for rec in payload.recommendations %}
+    <div class="col-md-6 col-xl-4">
+      <div class="ff-card h-100 p-3 border-start border-4 border-{{ rec.niveau }}">
+        <div class="d-flex align-items-start gap-2">
+          <i class="bi {{ rec.icone }} text-{{ rec.niveau }} fs-5 mt-1"></i>
+          <div>
+            <div class="fw-bold small mb-1">{{ rec.titre }}</div>
+            <div class="text-muted small">{{ rec.texte }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.__DASHBOARD_PAYLOAD__ = {{ payload|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

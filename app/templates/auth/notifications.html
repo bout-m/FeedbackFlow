@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Notifications</h1>
+    <p class="ff-page-subtitle">Suivez en temps réel l'évolution de vos suggestions.</p>
+  </div>
+  {% if notifications %}
+    <form method="post" action="{{ url_for('auth.mark_all_notifications_read') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-check2-all me-1"></i>Tout marquer comme lu
+      </button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="ff-card">
+  {% if notifications %}
+    <div class="list-group list-group-flush">
+      {% for n in notifications %}
+        <div class="list-group-item bg-transparent p-3 notif-item {% if not n.lu %}border-start border-4 border-primary{% endif %}" style="border-color: var(--ff-border) !important; color: var(--ff-text);">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <strong class="small">{{ n.titre }}</strong>
+                {% if not n.lu %}
+                  <span class="badge bg-primary rounded-pill" style="font-size: 0.65rem;">Nouveau</span>
+                {% endif %}
+              </div>
+              <p class="small text-muted mb-1">{{ n.message }}</p>
+              <div class="d-flex align-items-center gap-3 small text-muted">
+                <span><i class="bi bi-clock me-1"></i>{{ n.date_creation|date_fr(true) }}</span>
+                {% if n.id_suggestion %}
+                  <a href="{{ url_for('suggestions.detail', suggestion_id=n.id_suggestion) }}" class="fw-semibold">
+                    Voir la suggestion <i class="bi bi-arrow-right"></i>
+                  </a>
+                {% endif %}
+              </div>
+            </div>
+            {% if not n.lu %}
+              <button type="button" class="btn btn-sm btn-outline-secondary js-mark-notif-read" data-notif-id="{{ n.id_notification }}">
+                <i class="bi bi-check2"></i>
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="ff-empty">
+      <i class="bi bi-bell-slash"></i>
+      <h3 class="h6 fw-bold">Aucune notification</h3>
+      <p class="small mb-0">Vous serez notifié ici dès qu'une de vos suggestions évolue.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

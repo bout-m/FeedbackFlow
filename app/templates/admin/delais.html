@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Délais de traitement{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Analyse des délais de traitement</h1>
+    <p class="ff-page-subtitle">D1 (Reçu→Étudié) · D2 (Étudié→Retenu) · D3 (Retenu→Réalisé) · DT (Reçu→Réalisé sur suggestions réalisées).</p>
+  </div>
+</div>
+
+{% set g = analytics.global %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="ff-kpi-card"><div class="ff-kpi-label">D1 moyen (Reçu→Étudié)</div><div class="ff-kpi-value mt-1 text-primary">{{ (g.D1.mean ~ ' j') if g.D1.mean is not none else '—' }}</div><div class="ff-kpi-sub">méd. {{ g.D1.median or '—' }} j (n={{ g.D1.count }})</div></div></div>
+  <div class="col-6 col-xl-3"><div class="ff-kpi-card"><div class="ff-kpi-label">D2 moyen (Étudié→Retenu)</div><div class="ff-kpi-value mt-1 text-warning">{{ (g.D2.mean ~ ' j') if g.D2.mean is not none else '—' }}</div><div class="ff-kpi-sub">méd. {{ g.D2.median or '—' }} j (n={{ g.D2.count }})</div></div></div>
+  <div class="col-6 col-xl-3"><div class="ff-kpi-card"><div class="ff-kpi-label">D3 moyen (Retenu→Réalisé)</div><div class="ff-kpi-value mt-1 text-success">{{ (g.D3.mean ~ ' j') if g.D3.mean is not none else '—' }}</div><div class="ff-kpi-sub">méd. {{ g.D3.median or '—' }} j (n={{ g.D3.count }})</div></div></div>
+  <div class="col-6 col-xl-3"><div class="ff-kpi-card"><div class="ff-kpi-label">DT moyen (Total réalisé)</div><div class="ff-kpi-value mt-1">{{ (g.DT.mean ~ ' j') if g.DT.mean is not none else '—' }}</div><div class="ff-kpi-sub">min {{ g.DT.min or '—' }} · max {{ g.DT.max or '—' }} j</div></div></div>
+</div>
+
+{% if analytics.theme_plus_rapide and analytics.theme_plus_lent %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="ff-card p-3 border-start border-4 border-success">
+        <div class="small text-muted fw-semibold">Thème le plus rapide</div>
+        <div class="h5 fw-bold mb-0 text-success">{{ analytics.theme_plus_rapide.theme }} — {{ analytics.theme_plus_rapide.DT.mean }} j</div>
+        <div class="small text-muted">Calculé sur {{ analytics.theme_plus_rapide.DT.count }} suggestion(s) réalisée(s)</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="ff-card p-3 border-start border-4 border-danger">
+        <div class="small text-muted fw-semibold">Thème le plus lent</div>
+        <div class="h5 fw-bold mb-0 text-danger">{{ analytics.theme_plus_lent.theme }} — {{ analytics.theme_plus_lent.DT.mean }} j</div>
+        <div class="small text-muted">Calculé sur {{ analytics.theme_plus_lent.DT.count }} suggestion(s) réalisée(s)</div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="ff-card mb-4">
+  <div class="ff-card-header"><h2 class="h6 fw-bold mb-0">Comparaison détaillée par thème</h2></div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Thème</th><th>Total</th><th>Réalisées (n)</th>
+          <th>D1 moy.</th><th>D2 moy.</th><th>D3 moy.</th>
+          <th>DT moy.</th><th>DT méd.</th><th>DT min / max</th><th>Attente moy. (ouvertes)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in analytics.par_theme %}
+          <tr>
+            <td class="fw-semibold"><span class="ff-theme-dot" style="background: {{ t.couleur }};"></span>{{ t.theme }}</td>
+            <td>{{ t.total }}</td>
+            <td>{{ t.DT.count }}</td>
+            <td class="small">{{ (t.D1.mean ~ ' j') if t.D1.mean is not none else '—' }}</td>
+            <td class="small">{{ (t.D2.mean ~ ' j') if t.D2.mean is not none else '—' }}</td>
+            <td class="small">{{ (t.D3.mean ~ ' j') if t.D3.mean is not none else '—' }}</td>
+            <td class="fw-bold">{{ (t.DT.mean ~ ' j') if t.DT.mean is not none else '—' }}</td>
+            <td class="small">{{ (t.DT.median ~ ' j') if t.DT.median is not none else '—' }}</td>
+            <td class="small text-muted">{% if t.DT.min is not none %}{{ t.DT.min }} / {{ t.DT.max }} j{% else %}—{% endif %}</td>
+            <td class="small text-warning fw-semibold">{{ (t.attente.mean ~ ' j') if t.attente.mean is not none else '—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if analytics.attente_longue %}
+  <div class="ff-card">
+    <div class="ff-card-header"><h2 class="h6 fw-bold mb-0"><i class="bi bi-hourglass-split text-warning me-2"></i>Top 10 des suggestions ouvertes en attente prolongée</h2></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead><tr><th>#</th><th>Titre</th><th>Thème</th><th>Statut</th><th>Votes</th><th>Durée d'attente</th></tr></thead>
+        <tbody>
+          {% for r in analytics.attente_longue %}
+            <tr>
+              <td class="small text-muted">{{ r.id_suggestion }}</td>
+              <td><a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="fw-semibold small text-reset">{{ r.titre }}</a></td>
+              <td class="small">{{ r.theme_nom }}</td>
+              <td><span class="ff-badge {{ STATUT_BADGES[r.statut] }}">{{ r.statut_label }}</span></td>
+              <td class="fw-bold">{{ r.votes }}</td>
+              <td class="fw-bold text-danger">{{ r.attente_jours }} j</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

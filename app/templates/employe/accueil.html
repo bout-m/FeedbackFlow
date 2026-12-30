@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Accueil Employé{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Bonjour, {{ current_user.prenom }} 👋</h1>
+    <p class="ff-page-subtitle">Partagez vos idées d'amélioration et votez pour les propositions de vos collègues.</p>
+  </div>
+  <a href="{{ url_for('suggestions.nouvelle') }}" class="btn btn-primary px-4">
+    <i class="bi bi-plus-circle me-1"></i> Nouvelle suggestion
+  </a>
+</div>
+
+<!-- KPIs personnels -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="ff-kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="ff-kpi-label">Mes suggestions</div>
+          <div class="ff-kpi-value mt-1">{{ stats_perso.mes_suggestions }}</div>
+          <div class="ff-kpi-sub">sur {{ stats_perso.total_actives }} actives</div>
+        </div>
+        <div class="ff-kpi-icon" style="background: var(--ff-primary-soft); color: var(--ff-primary);"><i class="bi bi-lightbulb-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="ff-kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="ff-kpi-label">Mes votes</div>
+          <div class="ff-kpi-value mt-1">{{ stats_perso.mes_votes }}</div>
+          <div class="ff-kpi-sub">1 vote max / idée</div>
+        </div>
+        <div class="ff-kpi-icon" style="background: var(--ff-info-soft); color: var(--ff-info);"><i class="bi bi-hand-thumbs-up-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="ff-kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="ff-kpi-label">Mes idées retenues</div>
+          <div class="ff-kpi-value mt-1">{{ stats_perso.mes_retenues }}</div>
+          <div class="ff-kpi-sub">en cours de déploiement</div>
+        </div>
+        <div class="ff-kpi-icon" style="background: var(--ff-warning-soft); color: var(--ff-warning);"><i class="bi bi-star-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="ff-kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="ff-kpi-label">Idées réalisées</div>
+          <div class="ff-kpi-value mt-1 text-success">{{ stats_perso.realisees_globales }}</div>
+          <div class="ff-kpi-sub">dont {{ stats_perso.mes_realisees }} des miennes</div>
+        </div>
+        <div class="ff-kpi-icon" style="background: var(--ff-success-soft); color: var(--ff-success);"><i class="bi bi-check-circle-fill"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Accès rapide par thème -->
+<div class="ff-card p-3 mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="small fw-bold text-muted me-2"><i class="bi bi-tags me-1"></i>Thèmes :</span>
+    {% for t in themes %}
+      <a href="{{ url_for('suggestions.liste', theme=t.id_theme) }}" class="badge rounded-pill text-decoration-none py-2 px-3" style="background: {{ t.couleur }}1a; color: {{ t.couleur }}; border: 1px solid {{ t.couleur }}40;">
+        <i class="bi {{ t.icone }} me-1"></i>{{ t.nom_theme }}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Suggestions populaires -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 fw-bold mb-0"><i class="bi bi-fire text-danger me-2"></i>Suggestions les plus votées</h2>
+  <a href="{{ url_for('suggestions.liste', sort='votes_desc') }}" class="small fw-semibold">Voir tout <i class="bi bi-arrow-right"></i></a>
+</div>
+<div class="row g-3 mb-4">
+  {% for r in populaires %}
+    <div class="col-md-6 col-xl-4">
+      <div class="ff-card ff-card-hover h-100 p-3 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+          <span class="small fw-semibold" style="color: {{ r.theme_couleur }};">
+            <span class="ff-theme-dot" style="background: {{ r.theme_couleur }};"></span>{{ r.theme_nom }}
+          </span>
+          <span class="ff-badge {{ STATUT_BADGES[r.statut] }}">{{ r.statut_label }}</span>
+        </div>
+        <h3 class="h6 fw-bold mb-2">
+          <a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="text-reset">{{ r.titre }}</a>
+        </h3>
+        <p class="small text-muted flex-grow-1 mb-3">{{ r.suggestion.texte_actuel|truncate(115) }}</p>
+        <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: var(--ff-border) !important;">
+          <div class="d-flex align-items-center gap-2">
+            <span class="ff-badge {{ r.priorite_badge }}" title="Score de priorité">{{ "%.0f"|format(r.score_priorite) }}/100</span>
+            <span class="small text-muted">{{ r.date_creation|relative_fr }}</span>
+          </div>
+          {% set voted = r.id_suggestion in voted_ids %}
+          <button type="button" class="btn-vote js-vote-btn {% if voted %}voted{% endif %}" data-suggestion-id="{{ r.id_suggestion }}" {% if voted %}disabled title="Déjà voté"{% endif %}>
+            <i class="bi {% if voted %}bi-hand-thumbs-up-fill{% else %}bi-hand-thumbs-up{% endif %}"></i>
+            <span class="js-vote-count" data-id="{{ r.id_suggestion }}">{{ r.votes }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Suggestions récentes -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock text-primary me-2"></i>Dernières propositions</h2>
+  <a href="{{ url_for('suggestions.liste', sort='date_desc') }}" class="small fw-semibold">Explorer <i class="bi bi-arrow-right"></i></a>
+</div>
+<div class="ff-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Suggestion</th>
+          <th>Thème</th>
+          <th>Statut</th>
+          <th>Date</th>
+          <th class="text-end">Vote</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in recentes %}
+          <tr>
+            <td>
+              <a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="fw-semibold text-reset">{{ r.titre }}</a>
+              <div class="small text-muted">{{ r.suggestion.auteur.display_name_for(current_user, anonymize_employees) }}</div>
+            </td>
+            <td><span class="ff-theme-dot" style="background: {{ r.theme_couleur }};"></span><span class="small">{{ r.theme_nom }}</span></td>
+            <td><span class="ff-badge {{ STATUT_BADGES[r.statut] }}">{{ r.statut_label }}</span></td>
+            <td class="small text-muted">{{ r.date_creation|date_fr }}</td>
+            <td class="text-end">
+              {% set voted = r.id_suggestion in voted_ids %}
+              <button type="button" class="btn-vote js-vote-btn {% if voted %}voted{% endif %}" data-suggestion-id="{{ r.id_suggestion }}" {% if voted %}disabled{% endif %}>
+                <i class="bi {% if voted %}bi-hand-thumbs-up-fill{% else %}bi-hand-thumbs-up{% endif %}"></i>
+                <span class="js-vote-count" data-id="{{ r.id_suggestion }}">{{ r.votes }}</span>
+              </button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

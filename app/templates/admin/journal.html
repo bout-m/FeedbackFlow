@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Journal d'audit{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Journal d'audit des actions</h1>
+    <p class="ff-page-subtitle">Traçabilité complète des opérations sensibles (table <code>JOURNAL_ACTION</code>).</p>
+  </div>
+  <form method="get" class="d-flex gap-2">
+    <select name="action" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Toutes les actions</option>
+      {% for a in distinct_actions %}
+        <option value="{{ a }}" {% if action_filter == a %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="ff-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Date</th><th>Action</th><th>Entité</th><th>Utilisateur</th><th>Détails</th></tr></thead>
+      <tbody>
+        {% for entry in pagination.items %}
+          <tr>
+            <td class="small text-muted text-nowrap">{{ entry.date_action|date_fr(true) }}</td>
+            <td><span class="badge bg-primary-subtle text-primary">{{ entry.action }}</span></td>
+            <td class="small">{{ entry.entite }}{% if entry.id_entite %} #{{ entry.id_entite }}{% endif %}</td>
+            <td class="small">{{ entry.utilisateur.matricule if entry.utilisateur else 'Système' }}</td>
+            <td class="small text-muted">{{ entry.details or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center py-4 text-muted">Aucune entrée enregistrée.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-center" style="border-color: var(--ff-border) !important;">
+      <ul class="pagination pagination-sm mb-0">
+        {% if pagination.has_prev %}<li class="page-item"><a class="page-link" href="{{ url_for('admin.journal', page=pagination.prev_num, action=action_filter) }}">Préc.</a></li>{% endif %}
+        <li class="page-item disabled"><span class="page-link">Page {{ pagination.page }} / {{ pagination.pages }}</span></li>
+        {% if pagination.has_next %}<li class="page-item"><a class="page-link" href="{{ url_for('admin.journal', page=pagination.next_num, action=action_filter) }}">Suiv.</a></li>{% endif %}
+      </ul>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

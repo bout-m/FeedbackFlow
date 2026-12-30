@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Groupes &amp; Similarité{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Regroupement &amp; Similarité (TF-IDF)</h1>
+    <p class="ff-page-subtitle">Clustering hiérarchique automatique avec préservation intégrale des textes originaux et verrouillage manuel.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createGroupModal">
+      <i class="bi bi-plus-circle me-1"></i>Nouveau groupe
+    </button>
+    <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#mergeGroupModal" {% if all_groupes|length < 2 %}disabled{% endif %}>
+      <i class="bi bi-union me-1"></i>Fusionner deux groupes
+    </button>
+  </div>
+</div>
+
+<!-- Barre de contrôle clustering automatique -->
+<div class="ff-card p-3 mb-4">
+  <form method="post" action="{{ url_for('groupes.clustering') }}" class="row g-3 align-items-center">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-5">
+      <div class="fw-bold small"><i class="bi bi-cpu text-primary me-1"></i>Relancer le clustering hiérarchique (TF-IDF + Similarité cosinus)</div>
+      <div class="text-muted" style="font-size: 0.78rem;">Les groupes corrigés ou verrouillés manuellement (<i class="bi bi-lock-fill"></i>) ne sont jamais écrasés.</div>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Seuil de similarité : <span id="seuilVal" class="text-primary">{{ (seuil_defaut * 100)|int }} %</span></label>
+      <input type="range" name="seuil" min="0.20" max="0.85" step="0.05" value="{{ seuil_defaut }}" class="form-range"
+             oninput="document.getElementById('seuilVal').textContent = Math.round(this.value * 100) + ' %'">
+    </div>
+    <div class="col-md-3 text-md-end">
+      <button type="submit" class="btn btn-primary btn-sm px-4">
+        <i class="bi bi-play-fill me-1"></i>Exécuter le clustering
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Statistiques rapides -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="ff-kpi-card"><div class="ff-kpi-label">Groupes actifs</div><div class="ff-kpi-value mt-1">{{ grouped_data|length }}</div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="ff-kpi-card"><div class="ff-kpi-label">Suggestions regroupées</div><div class="ff-kpi-value mt-1 text-primary">{{ grouped_data|map(attribute='suggestions')|map('length')|sum }}</div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="ff-kpi-card"><div class="ff-kpi-label">Suggestions isolées</div><div class="ff-kpi-value mt-1 text-muted">{{ isolees|length }}</div></div>
+  </div>
+</div>
+
+<!-- Liste des groupes -->
+<div class="row g-3 mb-4">
+  {% for item in grouped_data %}
+    {% set g = item.groupe %}
+    <div class="col-xl-6">
+      <div class="ff-card h-100">
+        <div class="ff-card-header flex-wrap">
+          <div class="min-w-0">
+            <div class="d-flex align-items-center gap-2">
+              <strong class="text-truncate">{{ g.nom_groupe }}</strong>
+              <span class="badge {% if g.type_creation == 'MANUEL' %}bg-warning-subtle text-warning-emphasis{% else %}bg-primary-subtle text-primary{% endif %}">
+                {{ g.type_creation }}
+              </span>
+              {% if g.est_verrouille %}<i class="bi bi-lock-fill text-warning" title="Verrouillé contre le re-clustering"></i>{% endif %}
+            </div>
+            <div class="text-muted" style="font-size: 0.76rem;">{{ item.suggestions|length }} suggestion(s){% if g.description %} · {{ g.description }}{% endif %}</div>
+          </div>
+          <div class="d-flex gap-1">
+            <form method="post" action="{{ url_for('groupes.verrou', groupe_id=g.id_groupe) }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="locked" value="{{ '0' if g.est_verrouille else '1' }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary" title="{{ 'Déverrouiller' if g.est_verrouille else 'Verrouiller' }}">
+                <i class="bi {% if g.est_verrouille %}bi-unlock{% else %}bi-lock{% endif %}"></i>
+              </button>
+            </form>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#renameModal{{ g.id_groupe }}" title="Renommer"><i class="bi bi-pencil"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#splitModal{{ g.id_groupe }}" title="Séparer"><i class="bi bi-scissors"></i></button>
+          </div>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for s in item.suggestions %}
+            <div class="list-group-item bg-transparent px-3 py-2" style="border-color: var(--ff-border) !important; color: var(--ff-text);">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="min-w-0">
+                  <a href="{{ url_for('suggestions.detail', suggestion_id=s.id_suggestion) }}" class="fw-semibold small text-reset">
+                    #{{ s.id_suggestion }} · {{ s.titre }}
+                  </a>
+                  <div class="text-muted small">{{ s.texte_original|truncate(110) }}</div>
+                </div>
+                <form method="post" action="{{ url_for('groupes.deplacer') }}" class="m-0 flex-shrink-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="suggestion_id" value="{{ s.id_suggestion }}">
+                  <input type="hidden" name="target_group_id" value="none">
+                  <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Retirer de ce groupe (conserve le texte)">
+                    <i class="bi bi-x-circle"></i>
+                  </button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Renommer -->
+    <div class="modal fade" id="renameModal{{ g.id_groupe }}" tabindex="-1">
+      <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{{ url_for('groupes.renommer', groupe_id=g.id_groupe) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header"><h5 class="modal-title h6 fw-bold">Renommer le groupe #{{ g.id_groupe }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <div class="mb-3"><label class="form-label small fw-semibold">Nom du groupe</label><input type="text" name="nom_groupe" class="form-control" value="{{ g.nom_groupe }}" required></div>
+            <div><label class="form-label small fw-semibold">Description</label><textarea name="description" class="form-control" rows="2">{{ g.description or '' }}</textarea></div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary btn-sm">Enregistrer</button></div>
+        </form>
+      </div></div>
+    </div>
+
+    <!-- Modal Séparer -->
+    <div class="modal fade" id="splitModal{{ g.id_groupe }}" tabindex="-1">
+      <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{{ url_for('groupes.separer', groupe_id=g.id_groupe) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header"><h5 class="modal-title h6 fw-bold">Séparer « {{ g.nom_groupe }} »</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <div class="mb-3"><label class="form-label small fw-semibold">Nom du nouveau groupe</label><input type="text" name="new_group_name" class="form-control" required></div>
+            <label class="form-label small fw-semibold">Cochez les suggestions à déplacer</label>
+            <div class="border rounded-3 p-2" style="max-height: 220px; overflow-y: auto; border-color: var(--ff-border) !important;">
+              {% for s in item.suggestions %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="suggestion_ids" value="{{ s.id_suggestion }}" id="sp{{ g.id_groupe }}_{{ s.id_suggestion }}">
+                  <label class="form-check-label small" for="sp{{ g.id_groupe }}_{{ s.id_suggestion }}">#{{ s.id_suggestion }} · {{ s.titre }}</label>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-warning btn-sm">Séparer</button></div>
+        </form>
+      </div></div>
+    </div>
+  {% else %}
+    <div class="col-12">
+      <div class="ff-card ff-empty">
+        <i class="bi bi-diagram-3"></i>
+        <h3 class="h6 fw-bold">Aucun groupe actif</h3>
+        <p class="small mb-0">Lancez le clustering automatique ou créez un groupe manuel.</p>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Suggestions isolées -->
+{% if isolees %}
+  <div class="ff-card">
+    <div class="ff-card-header">
+      <h2 class="h6 fw-bold mb-0"><i class="bi bi-dash-circle me-2 text-muted"></i>Suggestions isolées ({{ isolees|length }})</h2>
+    </div>
+    <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>#</th><th>Titre</th><th>Thème</th><th class="text-end">Affecter à un groupe</th></tr></thead>
+        <tbody>
+          {% for s in isolees[:40] %}
+            <tr>
+              <td class="small text-muted">{{ s.id_suggestion }}</td>
+              <td><a href="{{ url_for('suggestions.detail', suggestion_id=s.id_suggestion) }}" class="small fw-semibold text-reset">{{ s.titre }}</a></td>
+              <td class="small">{{ s.theme.nom_theme }}</td>
+              <td class="text-end">
+                {% if all_groupes %}
+                  <form method="post" action="{{ url_for('groupes.deplacer') }}" class="d-inline-flex gap-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="suggestion_id" value="{{ s.id_suggestion }}">
+                    <select name="target_group_id" class="form-select form-select-sm" style="width: 190px;">
+                      {% for g in all_groupes %}<option value="{{ g.id_groupe }}">{{ g.nom_groupe }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Affecter</button>
+                  </form>
+                {% else %}
+                  <span class="small text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+<!-- Modal Créer Groupe -->
+<div class="modal fade" id="createGroupModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('groupes.creer') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title h6 fw-bold">Créer un groupe manuel</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label small fw-semibold">Nom du groupe</label><input type="text" name="nom_groupe" class="form-control" required></div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary btn-sm">Créer</button></div>
+    </form>
+  </div></div>
+</div>
+
+<!-- Modal Fusionner -->
+<div class="modal fade" id="mergeGroupModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('groupes.fusionner') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title h6 fw-bold">Fusionner deux groupes (transaction sécurisée)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="alert alert-info small border-0"><i class="bi bi-shield-check me-1"></i>100 % des textes originaux seront conservés et le groupe résultant sera verrouillé.</div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Groupe source (sera fusionné puis désactivé)</label>
+          <select name="source_id" class="form-select" required>
+            {% for g in all_groupes %}<option value="{{ g.id_groupe }}">#{{ g.id_groupe }} · {{ g.nom_groupe }} ({{ g.nb_suggestions }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Groupe cible (conservera toutes les suggestions)</label>
+          <select name="target_id" class="form-select" required>
+            {% for g in all_groupes %}<option value="{{ g.id_groupe }}" {% if loop.index == 2 %}selected{% endif %}>#{{ g.id_groupe }} · {{ g.nom_groupe }} ({{ g.nb_suggestions }})</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Nouveau nom (optionnel)</label>
+          <input type="text" name="new_name" class="form-control" placeholder="Laisser vide pour garder le nom cible">
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-warning btn-sm fw-semibold">Confirmer la fusion</button></div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

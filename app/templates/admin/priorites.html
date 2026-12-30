@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Classement des priorités{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Classement des priorités</h1>
+    <p class="ff-page-subtitle">
+      Formule active : <code>P = 100 × ({{ settings.priority_weight_votes }}·Vₙ + {{ settings.priority_weight_age }}·Aₙ + {{ settings.priority_weight_freq }}·Fₙ)</code>
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.parametres') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-sliders me-1"></i>Configurer les poids</a>
+  </div>
+</div>
+
+<div class="ff-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('admin.priorites', niveau='all', inclure_realisees='1' if include_realise else '0') }}" class="btn btn-sm {% if niveau == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Tous</a>
+    <a href="{{ url_for('admin.priorites', niveau='CRITIQUE', inclure_realisees='1' if include_realise else '0') }}" class="btn btn-sm {% if niveau == 'CRITIQUE' %}btn-danger{% else %}btn-outline-danger{% endif %}">Critique (75–100)</a>
+    <a href="{{ url_for('admin.priorites', niveau='ELEVEE', inclure_realisees='1' if include_realise else '0') }}" class="btn btn-sm {% if niveau == 'ELEVEE' %}btn-warning{% else %}btn-outline-warning{% endif %}">Élevée (50–74)</a>
+    <a href="{{ url_for('admin.priorites', niveau='MOYENNE', inclure_realisees='1' if include_realise else '0') }}" class="btn btn-sm {% if niveau == 'MOYENNE' %}btn-info{% else %}btn-outline-info{% endif %}">Moyenne (25–49)</a>
+    <a href="{{ url_for('admin.priorites', niveau='FAIBLE', inclure_realisees='1' if include_realise else '0') }}" class="btn btn-sm {% if niveau == 'FAIBLE' %}btn-success{% else %}btn-outline-success{% endif %}">Faible (0–24)</a>
+  </div>
+  <a href="{{ url_for('admin.priorites', niveau=niveau, inclure_realisees='0' if include_realise else '1') }}" class="btn btn-sm btn-outline-primary">
+    <i class="bi bi-eye me-1"></i>{{ 'Masquer les réalisées' if include_realise else 'Afficher les réalisées' }}
+  </a>
+</div>
+
+<div class="ff-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Rang</th>
+          <th>Suggestion</th>
+          <th>Thème</th>
+          <th>Votes</th>
+          <th>Ancienneté</th>
+          <th>Fréq. thème</th>
+          <th>Statut</th>
+          <th style="width: 170px;">Score /100</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in items %}
+          <tr>
+            <td class="fw-bold">#{{ r.rang_priorite }}</td>
+            <td><a href="{{ url_for('suggestions.detail', suggestion_id=r.id_suggestion) }}" class="fw-semibold small text-reset">{{ r.titre }}</a></td>
+            <td class="small"><span class="ff-theme-dot" style="background: {{ r.theme_couleur }};"></span>{{ r.theme_nom }}</td>
+            <td class="fw-bold">{{ r.votes }}</td>
+            <td class="small text-muted">{{ r.anciennete }} j</td>
+            <td class="small text-muted">{{ r.freq_theme }}</td>
+            <td><span class="ff-badge {{ STATUT_BADGES[r.statut] }}">{{ r.statut_label }}</span></td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="ff-progress flex-grow-1"><div class="ff-progress-bar" style="width: {{ r.score_priorite|int }}%; background: {{ PRIORITY_COLORS[r.niveau_priorite] }};"></div></div>
+                <span class="ff-badge {{ r.priorite_badge }}">{{ "%.1f"|format(r.score_priorite) }}</span>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

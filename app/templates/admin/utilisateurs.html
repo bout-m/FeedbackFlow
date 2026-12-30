@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">Gestion des utilisateurs</h1>
+    <p class="ff-page-subtitle">{{ users|length }} compte(s) enregistré(s) (Employés et Responsables RH).</p>
+  </div>
+  <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newUserModal">
+    <i class="bi bi-person-plus me-1"></i>Nouveau compte
+  </button>
+</div>
+
+<div class="ff-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Matricule</th><th>Nom complet</th><th>Email</th><th>Rôle</th><th>Statut</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td class="fw-bold small">{{ u.matricule }}</td>
+            <td class="small">{{ u.nom_complet }}</td>
+            <td class="small text-muted">{{ u.email }}</td>
+            <td><span class="ff-badge {% if u.is_rh %}priority-critique{% else %}sent-NEUTRE{% endif %}">{{ u.role }}</span></td>
+            <td><span class="badge {% if u.actif %}bg-success-subtle text-success-emphasis{% else %}bg-secondary{% endif %}">{{ 'Actif' if u.actif else 'Désactivé' }}</span></td>
+            <td class="text-end text-nowrap">
+              <form method="post" action="{{ url_for('admin.reset_password', user_id=u.id_utilisateur) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-warning" title="Réinitialiser mot de passe (Demo2026!)"><i class="bi bi-key"></i></button>
+              </form>
+              {% if u.id_utilisateur != current_user.id_utilisateur %}
+                <form method="post" action="{{ url_for('admin.toggle_utilisateur', user_id=u.id_utilisateur) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary" title="{{ 'Désactiver' if u.actif else 'Activer' }}">
+                    <i class="bi {% if u.actif %}bi-person-slash{% else %}bi-person-check{% endif %}"></i>
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="newUserModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('admin.creer_utilisateur') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title h6 fw-bold">Créer un compte</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label class="form-label small fw-semibold">Prénom</label><input type="text" name="prenom" class="form-control" required></div>
+          <div class="col-6"><label class="form-label small fw-semibold">Nom</label><input type="text" name="nom" class="form-control" required></div>
+        </div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Email</label><input type="email" name="email" class="form-control" required></div>
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label small fw-semibold">Rôle</label><select name="role" class="form-select"><option value="EMPLOYE">Employé</option><option value="RH">Responsable RH</option></select></div>
+          <div class="col-6"><label class="form-label small fw-semibold">Mot de passe initial</label><input type="text" name="password" class="form-control" value="Demo2026!"></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary btn-sm">Créer</button></div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

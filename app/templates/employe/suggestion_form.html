@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'edit' %}Modifier la suggestion{% else %}Nouvelle suggestion{% endif %}{% endblock %}
+{% block content %}
+<div class="ff-page-header">
+  <div>
+    <h1 class="ff-page-title">
+      {% if mode == 'edit' %}Modifier ma suggestion #{{ suggestion.id_suggestion }}{% else %}Proposer une nouvelle suggestion{% endif %}
+    </h1>
+    <p class="ff-page-subtitle">
+      {% if mode == 'edit' %}
+        Votre texte original reste strictement immuable. La version précédente sera archivée automatiquement.
+      {% else %}
+        Le système vérifie automatiquement les suggestions similaires avant publication.
+      {% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('suggestions.liste') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Retour
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="ff-card p-4">
+      <form method="post" id="suggestionForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="titre" class="form-label fw-semibold small">Titre de la suggestion <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="titre" name="titre" maxlength="150"
+                 value="{{ form_data.titre }}" placeholder="Ex : Améliorer la connexion Wi-Fi au 2e étage" required>
+          <div class="form-text small">Soyez clair et concis (5 à 150 caractères).</div>
+        </div>
+
+        <div class="mb-3">
+          <label for="id_theme" class="form-label fw-semibold small">Thème <span class="text-danger">*</span></label>
+          <select class="form-select" id="id_theme" name="id_theme" required>
+            <option value="">— Choisir une catégorie —</option>
+            {% for t in themes %}
+              <option value="{{ t.id_theme }}" {% if form_data.id_theme|string == t.id_theme|string %}selected{% endif %}>
+                {{ t.nom_theme }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-4">
+          <label for="texte" class="form-label fw-semibold small">Description détaillée <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="texte" name="texte" rows="6" maxlength="5000"
+                    placeholder="Décrivez le constat observé et l'amélioration proposée…" required>{{ form_data.texte }}</textarea>
+          <div class="form-text small">Minimum 15 caractères. Ce texte sera analysé automatiquement par le moteur NLP.</div>
+        </div>
+
+        {% if mode == 'edit' %}
+          <div class="alert alert-info small border-0 d-flex align-items-start gap-2">
+            <i class="bi bi-shield-lock-fill mt-1"></i>
+            <div>
+              <strong>Protection du texte original :</strong> La version initiale saisie à la création restera consultable en lecture seule pour garantir la traçabilité.
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="d-flex justify-content-end gap-2">
+          <a href="{{ url_for('suggestions.liste') }}" class="btn btn-outline-secondary">Annuler</a>
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-send-fill me-1"></i>{% if mode == 'edit' %}Enregistrer la modification{% else %}Publier la suggestion{% endif %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Panneau latéral : Détection intelligente avant publication -->
+  <div class="col-lg-4">
+    <div class="ff-card p-3 mb-3" id="similarityPanel">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <i class="bi bi-stars text-primary fs-5"></i>
+        <h2 class="h6 fw-bold mb-0">Détection des doublons (NLP)</h2>
+      </div>
+      <p class="small text-muted mb-3">
+        Pendant votre saisie, nous recherchons automatiquement des suggestions proches par similarité TF-IDF.
+      </p>
+      <div id="similarityResults">
+        <div class="text-center small text-muted py-3 border rounded-3" style="border-style: dashed !important; border-color: var(--ff-border) !important;">
+          Commencez à écrire votre titre ou description…
+        </div>
+      </div>
+    </div>
+
+    <div class="ff-card p-3">
+      <h3 class="h6 fw-bold mb-2"><i class="bi bi-info-circle text-info me-1"></i>Conseils</h3>
+      <ul class="small text-muted mb-0 ps-3">
+        <li class="mb-1">Décrivez un seul sujet par suggestion pour un meilleur regroupement.</li>
+        <li class="mb-1">Si une idée similaire existe déjà, votez pour elle afin d'augmenter sa priorité !</li>
+        <li>Vous pourrez modifier votre texte tant qu'elle reste au statut <strong>Reçu</strong>.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const titreEl = document.getElementById('titre');
+  const texteEl = document.getElementById('texte');
+  const resultsEl = document.getElementById('similarityResults');
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  const excludeId = {{ suggestion.id_suggestion if mode == 'edit' and suggestion else 'null' }};
+  let timer = null;
+
+  async function checkSimilar() {
+    const titre = titreEl.value.trim();
+    const texte = texteEl.value.trim();
+    if (titre.length + texte.length < 12) {
+      resultsEl.innerHTML = '<div class="text-center small text-muted py-3">Saisissez quelques mots pour vérifier les similarités…</div>';
+      return;
+    }
+    resultsEl.innerHTML = '<div class="text-center small text-muted py-3"><span class="spinner-border spinner-border-sm me-1"></span>Analyse TF-IDF…</div>';
+    try {
+      const resp = await fetch('/api/suggestions/similar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf
+        },
+        body: JSON.stringify({ titre, texte, exclude_id: excludeId })
+      });
+      const data = await resp.json();
+      if (!data.items || data.items.length === 0) {
+        resultsEl.innerHTML = '<div class="alert alert-success border-0 small mb-0"><i class="bi bi-check-circle me-1"></i>Aucune suggestion très proche détectée. Votre idée semble originale !</div>';
+        return;
+      }
+      resultsEl.innerHTML = `
+        <div class="alert alert-warning border-0 small py-2 mb-2">
+          <i class="bi bi-exclamation-triangle me-1"></i><strong>Suggestion(s) similaire(s) détectée(s) !</strong><br>
+          Souhaitez-vous la consulter et voter pour elle ?
+        </div>
+        ${data.items.map(item => `
+          <div class="border rounded-3 p-2 mb-2" style="border-color: var(--ff-border) !important;">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <a href="/suggestions/${item.id_suggestion}" target="_blank" class="fw-semibold small text-reset">${item.titre}</a>
+              <span class="badge bg-warning-subtle text-warning-emphasis flex-shrink-0">${item.similarite_pct}%</span>
+            </div>
+            <div class="small text-muted mb-2">${item.theme} · ${item.votes} vote(s)</div>
+            <div class="d-flex gap-2">
+              <a href="/suggestions/${item.id_suggestion}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:0.75rem;">Consulter</a>
+              <button type="button" class="btn btn-primary btn-sm py-0 px-2 js-vote-btn" style="font-size:0.75rem;" data-suggestion-id="${item.id_suggestion}">
+                <i class="bi bi-hand-thumbs-up"></i> Voter (${item.votes})
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    } catch (e) {
+      resultsEl.innerHTML = '<div class="small text-muted">Vérification indisponible temporairement.</div>';
+    }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(checkSimilar, 500);
+  }
+  titreEl.addEventListener('input', schedule);
+  texteEl.addEventListener('input', schedule);
+})();
+</script>
+{% endblock %}

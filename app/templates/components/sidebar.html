@@ -1,0 +1,87 @@
+<aside class="ff-sidebar" id="sidebar">
+  <a href="{{ url_for('dashboard.dashboard') if current_user.is_rh else url_for('employe.accueil') }}" class="ff-sidebar-brand text-decoration-none">
+    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="FeedbackFlow">
+    <div class="ff-brand-text">
+      <strong>FeedbackFlow</strong>
+      <small>{% if current_user.is_rh %}Espace RH &amp; Analytics{% else %}Espace Employé{% endif %}</small>
+    </div>
+  </a>
+
+  <nav class="ff-sidebar-nav">
+    {% if current_user.is_rh %}
+      <div class="ff-nav-section">Pilotage</div>
+      <a href="{{ url_for('dashboard.dashboard') }}" class="ff-nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}">
+        <i class="bi bi-grid-1x2-fill"></i><span>Dashboard RH</span>
+      </a>
+      <a href="{{ url_for('admin.suivi') }}" class="ff-nav-link {% if request.endpoint == 'admin.suivi' %}active{% endif %}">
+        <i class="bi bi-kanban-fill"></i><span>Suivi des statuts</span>
+      </a>
+      <a href="{{ url_for('admin.priorites') }}" class="ff-nav-link {% if request.endpoint == 'admin.priorites' %}active{% endif %}">
+        <i class="bi bi-lightning-charge-fill"></i><span>Priorités</span>
+      </a>
+
+      <div class="ff-nav-section">Suggestions &amp; NLP</div>
+      <a href="{{ url_for('admin.suggestions') }}" class="ff-nav-link {% if request.endpoint in ('admin.suggestions',) %}active{% endif %}">
+        <i class="bi bi-lightbulb-fill"></i><span>Gestion suggestions</span>
+      </a>
+      <a href="{{ url_for('groupes.index') }}" class="ff-nav-link {% if request.endpoint and request.endpoint.startswith('groupes.') %}active{% endif %}">
+        <i class="bi bi-diagram-3-fill"></i><span>Groupes &amp; Similarité</span>
+      </a>
+      <a href="{{ url_for('admin.sentiments') }}" class="ff-nav-link {% if request.endpoint == 'admin.sentiments' %}active{% endif %}">
+        <i class="bi bi-emoji-smile-fill"></i><span>Analyse sentiments</span>
+      </a>
+      <a href="{{ url_for('admin.delais') }}" class="ff-nav-link {% if request.endpoint == 'admin.delais' %}active{% endif %}">
+        <i class="bi bi-clock-history"></i><span>Délais de traitement</span>
+      </a>
+
+      <div class="ff-nav-section">Reporting</div>
+      <a href="{{ url_for('rapports.index') }}" class="ff-nav-link {% if request.endpoint and request.endpoint.startswith('rapports.') %}active{% endif %}">
+        <i class="bi bi-file-earmark-bar-graph-fill"></i><span>Rapports &amp; Exports</span>
+      </a>
+
+      <div class="ff-nav-section">Administration</div>
+      <a href="{{ url_for('admin.themes') }}" class="ff-nav-link {% if request.endpoint == 'admin.themes' %}active{% endif %}">
+        <i class="bi bi-tags-fill"></i><span>Thèmes</span>
+      </a>
+      <a href="{{ url_for('admin.utilisateurs') }}" class="ff-nav-link {% if request.endpoint == 'admin.utilisateurs' %}active{% endif %}">
+        <i class="bi bi-people-fill"></i><span>Utilisateurs</span>
+      </a>
+      <a href="{{ url_for('admin.journal') }}" class="ff-nav-link {% if request.endpoint == 'admin.journal' %}active{% endif %}">
+        <i class="bi bi-shield-check"></i><span>Journal d'audit</span>
+      </a>
+      <a href="{{ url_for('admin.parametres') }}" class="ff-nav-link {% if request.endpoint == 'admin.parametres' %}active{% endif %}">
+        <i class="bi bi-sliders"></i><span>Paramètres</span>
+      </a>
+    {% else %}
+      <div class="ff-nav-section">Principal</div>
+      <a href="{{ url_for('employe.accueil') }}" class="ff-nav-link {% if request.endpoint == 'employe.accueil' %}active{% endif %}">
+        <i class="bi bi-house-door-fill"></i><span>Accueil</span>
+      </a>
+      <a href="{{ url_for('suggestions.liste') }}" class="ff-nav-link {% if request.endpoint in ('suggestions.liste', 'suggestions.detail') %}active{% endif %}">
+        <i class="bi bi-lightbulb-fill"></i><span>Toutes les suggestions</span>
+      </a>
+      <a href="{{ url_for('suggestions.nouvelle') }}" class="ff-nav-link {% if request.endpoint == 'suggestions.nouvelle' %}active{% endif %}">
+        <i class="bi bi-plus-circle-fill"></i><span>Nouvelle suggestion</span>
+      </a>
+      <a href="{{ url_for('employe.mes_suggestions') }}" class="ff-nav-link {% if request.endpoint == 'employe.mes_suggestions' %}active{% endif %}">
+        <i class="bi bi-folder-check"></i><span>Mes suggestions</span>
+      </a>
+
+      <div class="ff-nav-section">Mon compte</div>
+      <a href="{{ url_for('auth.notifications') }}" class="ff-nav-link {% if request.endpoint == 'auth.notifications' %}active{% endif %}">
+        <i class="bi bi-bell-fill"></i><span>Notifications</span>
+      </a>
+      <a href="{{ url_for('auth.profil') }}" class="ff-nav-link {% if request.endpoint == 'auth.profil' %}active{% endif %}">
+        <i class="bi bi-person-circle"></i><span>Mon profil</span>
+      </a>
+    {% endif %}
+  </nav>
+
+  <div class="ff-sidebar-footer">
+    <div class="ff-avatar">{{ current_user.initiales }}</div>
+    <div class="ff-user-meta overflow-hidden">
+      <div class="text-white fw-semibold small text-truncate">{{ current_user.nom_complet }}</div>
+      <div class="text-secondary" style="font-size: 0.72rem;">{{ current_user.matricule }} · {{ 'RH Admin' if current_user.is_rh else 'Employé' }}</div>
+    </div>
+  </div>
+</aside>
